@@ -1,0 +1,27 @@
+name: Beginner Greeter
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  say-hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get repository files
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Run greeting script
+        run: node greet.mjs
+
+      - name: Save greeting.txt as a downloadable file
+        uses: actions/upload-artifact@v7
+        with:
+          name: daily-greeting
+          path: greeting.txt
