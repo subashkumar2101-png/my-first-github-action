@@ -1,28 +1,42 @@
-import fs from "node:fs";
+name: Beginner Greeter
 
-const now = new Date().toUTCString();
-let jokeBlock = `**Daily Joke (${now})**\n> Could not fetch a joke today.`;
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *" # Daily at 02:30 UTC (8:00 AM IST)
 
-try {
-  const response = await fetch("https://official-joke-api.appspot.com/random_joke");
-  const data = await response.json();
-  jokeBlock = `**Daily Joke (${now})**\n> **Setup:** ${data.setup}\n>\n> **Punchline:** ${data.punchline}`;
-} catch (error) {
-  jokeBlock = `**Daily Joke (${now})**\n> Could not fetch a joke today: ${error.message}`;
-}
+permissions:
+  contents: write
 
-fs.writeFileSync("greeting.txt", `${jokeBlock}\n`, "utf8");
+jobs:
+  say-hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get repository files
+        uses: actions/checkout@v7.0.1
 
-const readmePath = "README.md";
-const readme = fs.readFileSync(readmePath, "utf8");
-const startMarker = "<!-- JOKE:START -->";
-const endMarker = "<!-- JOKE:END -->";
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
 
-if (readme.includes(startMarker) && readme.includes(endMarker)) {
-  const before = readme.slice(0, readme.indexOf(startMarker) + startMarker.length);
-  const after = readme.slice(readme.indexOf(endMarker));
-  const updatedReadme = `${before}\n${jokeBlock}\n${after}`;
-  fs.writeFileSync(readmePath, updatedReadme, "utf8");
-}
+      - name: Run greeting script
+        run: node greet.mjs
 
-console.log(jokeBlock);
+      - name: Commit updated README.md
+        run: |
+          if git diff --quiet README.md; then
+            echo "No README changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "chore: update daily joke in README [skip ci]"
+          git push
+
+      - name: Save greeting.txt as a downloadable file
+        uses: actions/upload-artifact@v7
+        with:
+          name: daily-greeting
+          path: greeting.txt
