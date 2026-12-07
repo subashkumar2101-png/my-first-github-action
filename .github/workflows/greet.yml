@@ -1,27 +1,28 @@
-name: Beginner Greeter
+import fs from "node:fs";
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+const now = new Date().toUTCString();
+let jokeBlock = `**Daily Joke (${now})**\n> Could not fetch a joke today.`;
 
-jobs:
-  say-hello:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Get repository files
-        uses: actions/checkout@v7
+try {
+  const response = await fetch("https://official-joke-api.appspot.com/random_joke");
+  const data = await response.json();
+  jokeBlock = `**Daily Joke (${now})**\n> **Setup:** ${data.setup}\n>\n> **Punchline:** ${data.punchline}`;
+} catch (error) {
+  jokeBlock = `**Daily Joke (${now})**\n> Could not fetch a joke today: ${error.message}`;
+}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: "22"
+fs.writeFileSync("greeting.txt", `${jokeBlock}\n`, "utf8");
 
-      - name: Run greeting script
-        run: node greet.mjs
+const readmePath = "README.md";
+const readme = fs.readFileSync(readmePath, "utf8");
+const startMarker = "<!-- JOKE:START -->";
+const endMarker = "<!-- JOKE:END -->";
 
-      - name: Save greeting.txt as a downloadable file
-        uses: actions/upload-artifact@v7
-        with:
-          name: daily-greeting
-          path: greeting.txt
+if (readme.includes(startMarker) && readme.includes(endMarker)) {
+  const before = readme.slice(0, readme.indexOf(startMarker) + startMarker.length);
+  const after = readme.slice(readme.indexOf(endMarker));
+  const updatedReadme = `${before}\n${jokeBlock}\n${after}`;
+  fs.writeFileSync(readmePath, updatedReadme, "utf8");
+}
+
+console.log(jokeBlock);
